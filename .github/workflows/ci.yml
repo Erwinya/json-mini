@@ -18,3 +18,11 @@ jobs:
         run: |
           ./json-mini --validate --file samples/example.json
           ./json-mini --pretty --file samples/example.json | grep -q '"json-mini"'
+          printf '{"a/b":[10,20]}' | ./json-mini --pointer '/a~1b/1' | grep -qx '20'
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: .\build.bat test

@@ -27,6 +27,7 @@ build.bat test
 ```bash
 ./json-mini --pretty --file samples/example.json
 ./json-mini --validate --file samples/example.json
+./json-mini --pointer /users/0/name --file samples/example.json
 ```
 
 Windows PowerShell:
@@ -34,10 +35,14 @@ Windows PowerShell:
 ```powershell
 .\build\json-mini.exe --pretty --file samples\example.json
 .\build\json-mini.exe --validate --file samples\example.json
+'{"a/b":[10,20]}' | .\build\json-mini.exe --pointer '/a~1b/1'
 '{"a":[1,true,null]}' | .\build\json-mini.exe --pretty
 ```
 
 `--validate` parses the input and exits `0` on success without printing the value.
+`--pointer` selects a value using an
+[RFC 6901 JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901). Use `~1` for
+`/` and `~0` for `~` within object keys; an empty pointer selects the root.
 
 ## Library
 
@@ -45,9 +50,14 @@ Windows PowerShell:
 #include "json_mini.hpp"
 auto v = jsonmini::parse(text);
 std::cout << v.stringify(true);
+
+if (const auto *name = v.find_pointer("/users/0/name")) {
+    std::cout << name->stringify();
+}
 ```
 
 `ParseError` reports line and column for invalid input.
+`find_pointer` returns `nullptr` when the pointer is invalid or does not resolve.
 
 ## Exit codes
 

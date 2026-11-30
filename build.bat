@@ -15,6 +15,8 @@ if /I "%~1"=="test" (
   if errorlevel 1 exit /b 1
   build\test_json_mini.exe
   if errorlevel 1 exit /b 1
+  powershell -NoProfile -ExecutionPolicy Bypass -File tests\test_cli.ps1
+  if errorlevel 1 exit /b 1
   echo Tests passed.
   goto :eof
 )
