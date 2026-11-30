@@ -176,6 +176,40 @@ private:
             if (static_cast<unsigned char>(c) < 0x20) {
                 throw error("unescaped control character in string");
             }
+            const unsigned char lead = static_cast<unsigned char>(c);
+            if (lead >= 0x80) {
+                std::size_t length = 0;
+                if (lead >= 0xC2 && lead <= 0xDF) {
+                    length = 2;
+                } else if (lead >= 0xE0 && lead <= 0xEF) {
+                    length = 3;
+                } else if (lead >= 0xF0 && lead <= 0xF4) {
+                    length = 4;
+                } else {
+                    throw error("invalid UTF-8 in string");
+                }
+
+                if (pos_ + length > text_.size()) {
+                    throw error("invalid UTF-8 in string");
+                }
+                const unsigned char second =
+                    static_cast<unsigned char>(text_[pos_ + 1]);
+                if ((second & 0xC0) != 0x80 ||
+                    (lead == 0xE0 && second < 0xA0) ||
+                    (lead == 0xED && second > 0x9F) ||
+                    (lead == 0xF0 && second < 0x90) ||
+                    (lead == 0xF4 && second > 0x8F)) {
+                    throw error("invalid UTF-8 in string");
+                }
+                for (std::size_t i = 2; i < length; ++i) {
+                    if ((static_cast<unsigned char>(text_[pos_ + i]) & 0xC0) != 0x80) {
+                        throw error("invalid UTF-8 in string");
+                    }
+                }
+                out.append(text_, pos_, length);
+                for (std::size_t i = 0; i < length; ++i) advance();
+                continue;
+            }
             out.push_back(c);
             advance();
         }

@@ -14,6 +14,15 @@ void expect(bool cond, const std::string &msg) {
     }
 }
 
+void expect_parse_error(const std::string &text, const std::string &msg) {
+    try {
+        jsonmini::parse(text);
+        expect(false, msg);
+    } catch (const jsonmini::ParseError &) {
+        // Expected.
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -31,6 +40,18 @@ int main() {
         auto v = jsonmini::parse(R"("\uD83D\uDE00")");
         expect(v.as_string().size() == 4, "surrogate pair to utf8");
     }
+    {
+        auto v = jsonmini::parse(std::string("\"\xE2\x82\xAC\""));
+        expect(v.as_string() == std::string("\xE2\x82\xAC"), "valid UTF-8 accepted");
+    }
+    expect_parse_error(std::string("\"\x80\""), "lone UTF-8 continuation rejected");
+    expect_parse_error(std::string("\"\xC0\xAF\""), "overlong UTF-8 rejected");
+    expect_parse_error(std::string("\"\xE2\x82\""), "truncated UTF-8 rejected");
+    expect_parse_error(std::string("\"\xE2\x28\xA1\""), "invalid UTF-8 continuation rejected");
+    expect_parse_error(std::string("\"\xED\xA0\x80\""), "UTF-8 surrogate rejected");
+    expect_parse_error(std::string("\"\xF4\x90\x80\x80\""), "UTF-8 above U+10FFFF rejected");
+    expect_parse_error(R"("\uD800")", "unpaired high surrogate rejected");
+    expect_parse_error(R"("\uDC00")", "unpaired low surrogate rejected");
     {
         bool threw = false;
         try {
@@ -57,6 +78,13 @@ int main() {
         auto v = jsonmini::parse("1.25");
         expect(v.stringify() == "1.25", "number stringify");
     }
+    expect_parse_error("01", "leading zero rejected");
+    expect_parse_error("1.", "missing fraction digits rejected");
+    expect_parse_error("1e+", "missing exponent digits rejected");
+    expect_parse_error("[1,]", "trailing array comma rejected");
+    expect_parse_error(R"({"a":1,})", "trailing object comma rejected");
+    expect_parse_error("\"line\nbreak\"", "raw newline in string rejected");
+    expect_parse_error(R"("\x")", "unknown escape rejected");
     {
         bool threw = false;
         try {
