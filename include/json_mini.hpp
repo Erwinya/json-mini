@@ -30,6 +30,10 @@ public:
     const std::map<std::string, Value> &as_object() const;
     std::map<std::string, Value> &as_object();
 
+    /// Resolve an RFC 6901 JSON Pointer. Returns nullptr if invalid or not found.
+    const Value *find_pointer(const std::string &pointer) const;
+    Value *find_pointer(const std::string &pointer);
+
     /// Serialize this value to JSON text (pretty optional).
     std::string stringify(bool pretty = false, int indent = 0) const;
 

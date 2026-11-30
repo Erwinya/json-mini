@@ -341,6 +341,36 @@ std::string escape_string(const std::string &s) {
     return out.str();
 }
 
+bool decode_pointer_token(const std::string &pointer, std::size_t begin,
+                          std::size_t end, std::string &token) {
+    token.clear();
+    for (std::size_t i = begin; i < end; ++i) {
+        if (pointer[i] != '~') {
+            token.push_back(pointer[i]);
+            continue;
+        }
+        if (++i >= end) return false;
+        if (pointer[i] == '0') token.push_back('~');
+        else if (pointer[i] == '1') token.push_back('/');
+        else return false;
+    }
+    return true;
+}
+
+bool parse_array_index(const std::string &token, std::size_t &index) {
+    if (token.empty() || (token.size() > 1 && token[0] == '0')) return false;
+    index = 0;
+    for (char c : token) {
+        if (c < '0' || c > '9') return false;
+        const std::size_t digit = static_cast<std::size_t>(c - '0');
+        if (index > (std::numeric_limits<std::size_t>::max() - digit) / 10) {
+            return false;
+        }
+        index = index * 10 + digit;
+    }
+    return true;
+}
+
 }  // namespace
 
 Value::Value() : type_(Type::Null) {}
@@ -394,6 +424,45 @@ const std::map<std::string, Value> &Value::as_object() const {
 std::map<std::string, Value> &Value::as_object() {
     if (type_ != Type::Object) throw std::logic_error("not an object");
     return object_;
+}
+
+const Value *Value::find_pointer(const std::string &pointer) const {
+    if (pointer.empty()) return this;
+    if (pointer[0] != '/') return nullptr;
+
+    const Value *current = this;
+    std::size_t begin = 1;
+    while (true) {
+        const std::size_t end = pointer.find('/', begin);
+        std::string token;
+        if (!decode_pointer_token(pointer, begin,
+                                  end == std::string::npos ? pointer.size() : end,
+                                  token)) {
+            return nullptr;
+        }
+
+        if (current->type_ == Type::Object) {
+            const auto it = current->object_.find(token);
+            if (it == current->object_.end()) return nullptr;
+            current = &it->second;
+        } else if (current->type_ == Type::Array) {
+            std::size_t index = 0;
+            if (!parse_array_index(token, index) || index >= current->array_.size()) {
+                return nullptr;
+            }
+            current = &current->array_[index];
+        } else {
+            return nullptr;
+        }
+
+        if (end == std::string::npos) return current;
+        begin = end + 1;
+    }
+}
+
+Value *Value::find_pointer(const std::string &pointer) {
+    return const_cast<Value *>(
+        static_cast<const Value *>(this)->find_pointer(pointer));
 }
 
 std::string Value::stringify(bool pretty, int indent) const {

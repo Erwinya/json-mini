@@ -86,6 +86,29 @@ int main() {
     expect_parse_error("\"line\nbreak\"", "raw newline in string rejected");
     expect_parse_error(R"("\x")", "unknown escape rejected");
     {
+        auto v = jsonmini::parse(
+            R"({"foo":["bar","baz"],"":0,"a/b":1,"m~n":2,"01":3})");
+        expect(v.find_pointer("") == &v, "empty pointer selects root");
+        expect(v.find_pointer("/foo/0")->as_string() == "bar", "array pointer");
+        expect(v.find_pointer("/")->as_number() == 0.0, "empty object key pointer");
+        expect(v.find_pointer("/a~1b")->as_number() == 1.0, "slash escape");
+        expect(v.find_pointer("/m~0n")->as_number() == 2.0, "tilde escape");
+        expect(v.find_pointer("/01")->as_number() == 3.0, "object numeric key");
+        expect(v.find_pointer("/foo/2") == nullptr, "array bounds checked");
+        expect(v.find_pointer("/foo/01") == nullptr, "array leading zero rejected");
+        expect(v.find_pointer("/foo/-") == nullptr, "append token is not lookup");
+        expect(v.find_pointer("foo") == nullptr, "pointer must start with slash");
+        expect(v.find_pointer("/bad~2escape") == nullptr, "invalid pointer escape");
+        expect(v.find_pointer("/foo/0/more") == nullptr, "cannot traverse scalar");
+    }
+    {
+        auto v = jsonmini::parse(R"({"value":1})");
+        auto *selected = v.find_pointer("/value");
+        expect(selected != nullptr, "mutable pointer lookup");
+        *selected = jsonmini::Value(2.0);
+        expect(v.as_object().at("value").as_number() == 2.0, "mutable pointer result");
+    }
+    {
         bool threw = false;
         try {
             jsonmini::parse("[1,");
